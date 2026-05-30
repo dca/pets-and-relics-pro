@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>暗影远征：宠物与神兵</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Cinzel & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #080c14;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .title-font {
+            font-family: 'Cinzel', serif;
+        }
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* 魔物待机呼吸动画 */
+        @keyframes idle-breath {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-6px) scale(1.03) rotate(0.5deg); }
+        }
+        .monster-idle {
+            animation: idle-breath 3.5s ease-in-out infinite;
+        }
+        /* 宠物待机浮动动画 */
+        @keyframes pet-float {
+            0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+            50% { transform: translateY(-4px) scale(1.05) rotate(2deg); }
+        }
+        .pet-idle {
+            animation: pet-float 2.5s ease-in-out infinite;
+        }
+        /* 宠物攻击弹跳动画 */
+        @keyframes pet-attack-anim {
+            0% { transform: scale(1) translateY(0); }
+            30% { transform: scale(1.2) translateY(-15px) rotate(10deg); }
+            100% { transform: scale(1) translateY(0); }
+        }
+        .pet-attack {
+            animation: pet-attack-anim 0.35s ease-out;
+        }
+        /* 击打受击震动与变色动画 */
+        @keyframes monster-hit {
+            0% { transform: scale(0.95); filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(8); }
+            50% { transform: scale(0.9) translateY(4px) rotate(-2deg); }
+            100% { transform: scale(1); filter: none; }
+        }
+        .monster-damaged {
+            animation: monster-hit 0.15s ease-out;
+        }
+        /* 屏幕整体震动 */
+        @keyframes shake-screen {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-4px, 4px) rotate(-0.5deg); }
+            40% { transform: translate(4px, -4px) rotate(0.5deg); }
+            60% { transform: translate(-3px, -2px); }
+            80% { transform: translate(3px, 2px); }
+        }
+        .shake {
+            animation: shake-screen 0.18s ease-in-out;
+        }
+        /* 飘字浮动特效 */
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 900;
+            z-index: 50;
+            animation: floatUp 0.75s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.9);
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5) translateY(0); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.3) translateY(-45px); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8) translateY(-95px); }
+        }
+        /* 金币粒子效果 */
+        .coin-particle {
+            position: absolute;
+            pointer-events: none;
+            width: 12px;
+            height: 12px;
+            background: radial-gradient(circle, #facc15 30%, #ca8a04 100%);
+            border: 1px solid #eab308;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #facc15;
+            z-index: 40;
+            animation: coinShower 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+        @keyframes coinShower {
+            0% { transform: translate(-50%, -50%) translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(0.6); opacity: 0; }
+        }
+        /* 能量条发光阴影 */
+        .glow-hp {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.35);
+        }
+    </style>
+</head>
+<body class="text-gray-100 flex flex-col min-h-screen">
+
+    <!-- Top Nav / Info Bar -->
+    <header class="bg-gray-900/90 border-b border-gray-800/80 px-6 py-4 flex flex-wrap justify-between items-center gap-4 shadow-xl backdrop-blur-md sticky top-0 z-40">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-600 p-2.5 rounded-xl text-white shadow-lg shadow-indigo-500/30 animate-pulse">
+                <i class="fa-solid fa-dragon text-xl"></i>
+            </div>
+            <div>
+                <h1 class="title-font text-xl md:text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-500">
+                    暗影远征
+                </h1>
+                <p class="text-xs text-gray-500 uppercase tracking-widest font-semibold">Pets & Relics Pro</p>
+            </div>
+        </div>
+        
+        <!-- Live Counters -->
+        <div class="flex items-center gap-4">
+            <!-- Total Gold -->
+            <div class="bg-gray-950 px-4 py-2 rounded-xl border border-gray-800/80 flex items-center gap-3 shadow-inner">
+                <div class="w-8 h-8 rounded-full bg-yellow-500/10 flex items-center justify-center text-yellow-500">
+                    <i class="fa-solid fa-coins text-lg"></i>
+                </div>
+                <div>
+                    <div class="text-[9px] text-gray-500 font-bold uppercase tracking-wider">金币总额</div>
+                    <div id="gold-counter" class="text-lg font-black text-yellow-400">0</div>
+                </div>
+            </div>
+            
+            <!-- Overall Level -->
+            <div class="bg-gray-950 px-4 py-2 rounded-xl border border-gray-800/80 flex items-center gap-3 shadow-inner">
+                <div class="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                    <i class="fa-solid fa-crown text-lg"></i>
+                </div>
+                <div>
+                    <div class="text-[9px] text-gray-500 font-bold uppercase tracking-wider">综合战斗力</div>
+                    <div id="hero-level-display" class="text-lg font-black text-indigo-300">Lv.1</div>
+                </div>
+            </div>
+
+            <!-- Sound Controller -->
+            <button id="btn-sound-toggle" onclick="toggleSound()" class="bg-gray-800 hover:bg-gray-700 w-10 h-10 rounded-xl border border-gray-700 flex items-center justify-center transition-all duration-200 text-gray-300">
+                <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        
+        <!-- Left Column: Combat Arena (7 Cols) -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+            <!-- Battle Arena Panel -->
+            <div id="battle-panel" class="bg-gradient-to-b from-gray-900 to-gray-950 rounded-2xl border border-gray-800/90 shadow-2xl relative overflow-hidden flex-1 flex flex-col min-h-[440px] transition-all">
+                <!-- Ambient Backdrop light -->
+                <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.06)_0%,transparent_75%)] pointer-events-none"></div>
+                
+                <!-- Stage / Monster Info Header -->
+                <div class="p-4 bg-gray-900/60 backdrop-blur-sm border-b border-gray-800/80 flex justify-between items-center z-10">
+                    <div class="flex items-center gap-3">
+                        <span id="stage-badge" class="px-3 py-1 bg-red-950/80 text-red-400 border border-red-800/50 rounded-full text-xs font-bold tracking-wider">
+                            关卡 1-1
+                        </span>
+                        <h3 id="monster-name" class="font-bold text-gray-200 tracking-wide">新手绿泥怪</h3>
+                    </div>
+                    <!-- Kills target progress -->
+                    <div class="text-right">
+                        <span id="stage-progress-label" class="text-xs text-gray-400 font-semibold tracking-wide">魔物进度: 0 / 10</span>
+                        <div class="flex gap-1.5 mt-1.5 justify-end" id="stage-dots">
+                            <!-- Generated dynamically by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Boss Timer Banner -->
+                <div id="boss-timer-container" class="hidden bg-gradient-to-r from-red-950/90 via-red-900/50 to-red-950/90 border-b border-red-700/40 p-2.5 text-center z-10 animate-pulse">
+                    <div class="flex items-center justify-center gap-2 text-red-200 text-sm font-bold tracking-wide">
+                        <i class="fa-solid fa-triangle-exclamation text-yellow-500"></i>
+                        <span>限时魔王：</span>
+                        <span id="boss-timer" class="text-lg text-yellow-400 font-mono">30.0s</span>
+                    </div>
+                </div>
+
+                <!-- Monster Interactive Area -->
+                <div class="flex-grow flex items-center justify-between px-10 py-6 relative cursor-pointer" id="click-target">
+                    <!-- Combat Specs HUD (Left Top) -->
+                    <div class="absolute top-4 left-4 text-[11px] text-gray-400 space-y-1 bg-gray-950/80 p-3 rounded-xl border border-gray-850 backdrop-blur-sm z-20">
+                        <div>点伤: <span id="hud-click-dmg" class="text-white font-extrabold">10</span></div>
+                        <div>秒伤 (DPS): <span id="hud-dps" class="text-emerald-400 font-extrabold">0</span></div>
+                        <div>暴击率: <span id="hud-crit" class="text-amber-400 font-extrabold">5%</span></div>
+                        <div>金币收益: <span id="hud-gold" class="text-yellow-400 font-extrabold">x1.00</span></div>
+                    </div>
+
+                    <!-- Active Pet Companion Showcase (Left-Bottom inside battle scene) -->
+                    <div id="companion-showcase" class="absolute bottom-4 left-4 z-20 flex flex-col items-center p-2.5 bg-gray-950/60 rounded-xl border border-gray-800/60 backdrop-blur-sm">
+                        <span class="text-[9px] text-indigo-400 font-bold uppercase tracking-wider mb-1">随从出战</span>
+                        <div id="active-pet-render" class="w-14 h-14 pet-idle flex items-center justify-center">
+                            <!-- Active Pet SVG will be dynamically updated here -->
+                        </div>
+                        <span id="active-pet-name" class="text-[10px] text-gray-300 font-extrabold mt-1">无宠物</span>
+                    </div>
+
+                    <!-- Auto Advance Config (Right-Bottom inside battle scene) -->
+                    <div class="absolute bottom-4 right-4 z-20">
+                        <label class="flex items-center gap-2 bg-gray-950/60 hover:bg-gray-900 border border-gray-800/80 px-3 py-1.5 rounded-xl cursor-pointer transition text-xs">
+                            <input type="checkbox" id="auto-advance-toggle" class="accent-indigo-500 rounded" checked>
+                            <span class="text-gray-300 font-semibold">自动进关</span>
+                        </label>
+                    </div>
+
+                    <!-- Center-Left: Decorative Player Avatar/Slash representation placeholder -->
+                    <div class="hidden md:flex flex-col items-center justify-center opacity-40 hover:opacity-75 transition-opacity duration-300 pl-4">
+                        <div class="w-20 h-20 rounded-full border-2 border-indigo-500/30 flex items-center justify-center bg-gray-900 text-3xl text-indigo-400 shadow-lg">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <span class="text-xs font-black text-indigo-300 mt-2">点击屏幕挥刀</span>
+                    </div>
+
+                    <!-- Center-Right: SVG Monster Container -->
+                    <div class="flex-grow flex items-center justify-center">
+                        <div id="monster-container" class="monster-idle w-44 h-44 md:w-52 md:h-52 flex items-center justify-center transition-transform duration-75">
+                            <!-- Dynamic Procedural SVGs will load here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Particles Container -->
+                    <div id="particle-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+                </div>
+
+                <!-- Monster HP Bar Area -->
+                <div class="p-6 bg-gray-950/80 border-t border-gray-900/90 z-10">
+                    <div class="flex justify-between items-center mb-2.5">
+                        <span class="text-xs text-gray-400 font-bold uppercase tracking-wider">魔物生命值</span>
+                        <span id="monster-hp-txt" class="text-sm font-black font-mono text-red-400">100 / 100</span>
+                    </div>
+                    <!-- Outer HP Bar -->
+                    <div class="w-full bg-gray-900 h-4 rounded-full overflow-hidden border border-gray-800 shadow-inner p-0.5">
+                        <!-- Inner Red HP Glow -->
+                        <div id="monster-hp-bar" class="bg-gradient-to-r from-red-600 via-rose-500 to-red-500 h-full rounded-full transition-all duration-75 glow-hp" style="width: 100%;"></div>
+                    </div>
+                    
+                    <!-- Manual Stage Control Button -->
+                    <div class="flex justify-between items-center mt-4 pt-4 border-t border-gray-900/60">
+                        <button onclick="changeStage(-1)" id="btn-prev-stage" class="px-4 py-2 bg-gray-900 hover:bg-gray-850 border border-gray-800 text-gray-400 hover:text-white rounded-xl text-xs font-bold transition disabled:opacity-30 disabled:pointer-events-none">
+                            <i class="fa-solid fa-arrow-left mr-1"></i> 上一关
+                        </button>
+                        <button onclick="changeStage(1)" id="btn-next-stage" class="px-4 py-2 bg-gray-900 hover:bg-gray-850 border border-gray-800 text-gray-400 hover:text-white rounded-xl text-xs font-bold transition disabled:opacity-30 disabled:pointer-events-none">
+                            下一关 <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Combat Log -->
+            <div class="bg-gray-950 border border-gray-800/90 rounded-2xl p-4 flex flex-col h-36">
+                <div class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5 border-b border-gray-900 pb-2">
+                    <i class="fa-solid fa-scroll text-indigo-500"></i>
+                    <span>深渊远征战报</span>
+                </div>
+                <div id="log-box" class="flex-grow overflow-y-auto font-mono text-xs text-gray-400 space-y-1 pr-1">
+                    <div class="text-indigo-400 font-bold">⚔️ 远征集结！请购买强力神兵，或者去【宠物大厅】孵化你的忠诚伙伴！</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Shop & Inventory Upgrades (5 Cols) -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+            <!-- Tabs Menu -->
+            <div class="bg-gray-900 p-1 rounded-xl border border-gray-800 flex flex-wrap gap-1">
+                <button onclick="switchTab('upgrade')" id="tab-btn-upgrade" class="flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-white bg-indigo-600 transition shadow">
+                    ⚔️ 属性
+                </button>
+                <button onclick="switchTab('pets')" id="tab-btn-pets" class="flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-gray-400 hover:text-white transition">
+                    🐾 宠物
+                </button>
+                <button onclick="switchTab('equipment')" id="tab-btn-equipment" class="flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-gray-400 hover:text-white transition">
+                    🛡️ 神装
+                </button>
+                <button onclick="switchTab('achievements')" id="tab-btn-achievements" class="flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-gray-400 hover:text-white transition">
+                    🏆 史诗
+                </button>
+            </div>
+
+            <!-- TAB 1: UPGRADES PANEL -->
+            <div id="tab-upgrades" class="space-y-3 flex-grow overflow-y-auto max-h-[620px] pr-1">
+                
+                <!-- Upgrade 1: Click Damage -->
+                <div class="bg-gray-900/60 hover:bg-gray-900 border border-gray-800/80 hover:border-indigo-500/30 rounded-xl p-4 flex items-center justify-between transition-all duration-200 shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 bg-indigo-950/50 border border-indigo-500/30 rounded-lg flex items-center justify-center text-xl text-indigo-400">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm text-gray-100">暗影狂热：基础斩击</h4>
+                            <p class="text-[11px] text-gray-400">强化双手剑气，加成单次点击杀伤力</p>
+                            <p class="text-xs text-indigo-400 font-bold mt-1">Lv.<span id="lvl-click-dmg">1</span> | 当前 +<span id="val-click-dmg">10</span> 威力</p>
+                        </div>
+                    </div>
+                    <button onclick="buyUpgrade('click_dmg')" id="btn-up-click" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-850 disabled:text-gray-500 font-bold text-xs rounded-xl shadow-lg transition-all duration-150 flex flex-col items-center justify-center min-w-[76px] text-white">
+                        <span>强化</span>
+                        <span id="cost-click-dmg" class="text-[10px] text-yellow-400 mt-0.5">💰 10</span>
+                    </button>
+                </div>
+
+                <!-- Upgrade 2: Autoclicker (DPS Minions) -->
+                <div class="bg-gray-900/60 hover:bg-gray-900 border border-gray-800/80 hover:border-emerald-500/30 rounded-xl p-4 flex items-center justify-between transition-all duration-200 shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 bg-emerald-950/50 border border-emerald-500/30 rounded-lg flex items-center justify-center text-xl text-emerald-400">
+                            <i class="fa-solid fa-skull-crossbones"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm text-gray-100">魔契召唤：异界佣兵</h4>
+                            <p class="text-[11px] text-gray-400">与古代英魂签订血契，每秒获得自动挂机输出</p>
+                            <p class="text-xs text-emerald-400 font-bold mt-1">Lv.<span id="lvl-dps">0</span> | 当前 +<span id="val-dps">0</span> 秒伤</p>
+                        </div>
+                    </div>
+                    <button onclick="buyUpgrade('dps')" id="btn-up-dps" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-850 disabled:text-gray-500 font-bold text-xs rounded-xl shadow-lg transition-all duration-150 flex flex-col items-center justify-center min-w-[76px] text-white">
+                        <span>召唤</span>
+                        <span id="cost-dps" class="text-[10px] text-yellow-400 mt-0.5">💰 50</span>
+                    </button>
+                </div>
+
+                <!-- Upgrade 3: Critical Hits -->
+                <div class="bg-gray-900/60 hover:bg-gray-900 border border-gray-800/80 hover:border-amber-500/30 rounded-xl p-4 flex items-center justify-between transition-all duration-200 shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 bg-amber-950/50 border border-amber-500/30 rounded-lg flex items-center justify-center text-xl text-amber-400">
+                            <i class="fa-solid fa-crosshairs"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm text-gray-100">弱点感知：奥义暴击</h4>
+                            <p class="text-[11px] text-gray-400">寻找魔物护甲破绽，基础提升暴击概率</p>
+                            <p class="text-xs text-amber-400 font-bold mt-1">Lv.<span id="lvl-crit">1</span> | 暴击率 <span id="val-crit">5</span>%</p>
+                        </div>
+                    </div>
+                    <button onclick="buyUpgrade('crit')" id="btn-up-crit" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:bg-gray-850 disabled:text-gray-500 font-bold text-xs rounded-xl shadow-lg transition-all duration-150 flex flex-col items-center justify-center min-w-[76px] text-white">
+                        <span>领悟</span>
+                        <span id="cost-crit" class="text-[10px] text-yellow-400 mt-0.5">💰 150</span>
+                    </button>
+                </div>
+
+                <!-- Upgrade 4: Gold Multiplier -->
+                <div class="bg-gray-900/60 hover:bg-gray-900 border border-gray-800/80 hover:border-yellow-500/30 rounded-xl p-4 flex items-center justify-between transition-all duration-200 shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 bg-yellow-950/50 border border-yellow-500/30 rounded-lg flex items-center justify-center text-xl text-yellow-500">
+                            <i class="fa-solid fa-piggy-bank"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm text-gray-100">贪婪烙印：洗礼金币</h4>
+                            <p class="text-[11px] text-gray-400">远古印记增幅每次战斗获得的所有魂币量</p>
+                            <p class="text-xs text-yellow-400 font-bold mt-1">Lv.<span id="lvl-gold-mult">1</span> | 收益率 x<span id="val-gold-mult">1.0</span> 倍</p>
+                        </div>
+                    </div>
+                    <button onclick="buyUpgrade('gold_mult')" id="btn-up-gold" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 disabled:bg-gray-850 disabled:text-gray-500 font-bold text-xs rounded-xl shadow-lg transition-all duration-150 flex flex-col items-center justify-center min-w-[76px] text-white">
+                        <span>洗礼</span>
+                        <span id="cost-gold-mult" class="text-[10px] text-yellow-400 mt-0.5">💰 250</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 2: PETS TAB (NEW) -->
+            <div id="tab-pets" class="hidden space-y-3 flex-grow overflow-y-auto max-h-[620px] pr-1">
+                <!-- Slime Pet Card -->
+                <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition hover:bg-gray-900">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 bg-blue-950/30 border border-blue-500/20 rounded-xl flex items-center justify-center">
+                            <svg viewBox="0 0 100 100" class="w-10 h-10 drop-shadow-md">
+                                <ellipse cx="50" cy="55" rx="30" ry="20" fill="#3b82f6" />
+                                <ellipse cx="50" cy="46" rx="25" ry="14" fill="#60a5fa" />
+                                <circle cx="42" cy="44" r="3.5" fill="#0f172a" />
+                                <circle cx="58" cy="44" r="3.5" fill="#0f172a" />
+                                <path d="M 44 52 Q 50 56 56 52" stroke="#0f172a" stroke-width="2" fill="none" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="font-black text-sm text-blue-300">波波：水波史莱姆</h4>
+                            <p class="text-[10px] text-gray-400">软萌的初始伴侣，悄无声息吐泡泡作战</p>
+                            <p class="text-xs text-blue-400 font-bold mt-1">等阶: <span id="pet-slime-lvl">未解锁</span> | 增益: +<span id="pet-slime-dps">15</span> DPS</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 justify-end">
+                        <button onclick="controlPet('slime', 'equip')" id="btn-pet-slime-equip" class="hidden px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-[11px] font-bold rounded-lg text-gray-200 transition">出战</button>
+                        <button onclick="controlPet('slime', 'upgrade')" id="btn-pet-slime-buy" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-[11px] font-bold rounded-lg text-white transition flex flex-col items-center justify-center min-w-[70px]">
+                            <span id="lbl-pet-slime-buy">孵化</span>
+                            <span id="cost-pet-slime" class="text-[9px] text-yellow-300 mt-0.5">💰 150</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Wolf Pet Card -->
+                <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition hover:bg-gray-900">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 bg-purple-950/30 border border-purple-500/20 rounded-xl flex items-center justify-center">
+                            <svg viewBox="0 0 100 100" class="w-10 h-10 drop-shadow-md">
+                                <rect x="30" y="35" width="40" height="40" rx="12" fill="#a855f7" />
+                                <polygon points="30,35 15,15 40,35" fill="#7e22ce" />
+                                <polygon points="70,35 85,15 60,35" fill="#7e22ce" />
+                                <circle cx="40" cy="50" r="4.5" fill="#eab308" />
+                                <circle cx="60" cy="50" r="4.5" fill="#eab308" />
+                                <polygon points="50,56 46,62 54,62" fill="#0f172a" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="font-black text-sm text-purple-300">疾风：雷影刃狼</h4>
+                            <p class="text-[10px] text-gray-400">疾行于幽暗森林的猎手，爪击带有雷霆力量</p>
+                            <p class="text-xs text-purple-400 font-bold mt-1">等阶: <span id="pet-wolf-lvl">未解锁</span> | 增益: +<span id="pet-wolf-dps">100</span> DPS</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 justify-end">
+                        <button onclick="controlPet('wolf', 'equip')" id="btn-pet-wolf-equip" class="hidden px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-[11px] font-bold rounded-lg text-gray-200 transition">出战</button>
+                        <button onclick="controlPet('wolf', 'upgrade')" id="btn-pet-wolf-buy" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-[11px] font-bold rounded-lg text-white transition flex flex-col items-center justify-center min-w-[70px]">
+                            <span id="lbl-pet-wolf-buy">购买</span>
+                            <span id="cost-pet-wolf" class="text-[9px] text-yellow-300 mt-0.5">💰 1.2K</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dragon Pet Card -->
+                <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition hover:bg-gray-900">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 bg-red-950/30 border border-red-500/20 rounded-xl flex items-center justify-center">
+                            <svg viewBox="0 0 100 100" class="w-10 h-10 drop-shadow-md">
+                                <circle cx="50" cy="50" r="22" fill="#ef4444" />
+                                <path d="M 30 30 Q 15 10 35 25 M 70 30 Q 85 10 65 25" stroke="#9f1239" stroke-width="4" fill="none" />
+                                <polygon points="38,45 42,42 46,45" fill="#facc15" />
+                                <polygon points="62,45 58,42 54,45" fill="#facc15" />
+                                <path d="M 45 60 L 50 66 L 55 60" fill="#ffffff" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="font-black text-sm text-red-400">烈焰：熔岩魔皇雏龙</h4>
+                            <p class="text-[10px] text-gray-400">流淌皇室龙血，吐息间直接融化敌人身躯</p>
+                            <p class="text-xs text-red-400 font-bold mt-1">等阶: <span id="pet-dragon-lvl">未解锁</span> | 增益: +<span id="pet-dragon-dps">800</span> DPS</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 justify-end">
+                        <button onclick="controlPet('dragon', 'equip')" id="btn-pet-dragon-equip" class="hidden px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-[11px] font-bold rounded-lg text-gray-200 transition">出战</button>
+                        <button onclick="controlPet('dragon', 'upgrade')" id="btn-pet-dragon-buy" class="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-[11px] font-bold rounded-lg text-white transition flex flex-col items-center justify-center min-w-[70px]">
+                            <span id="lbl-pet-dragon-buy">购买</span>
+                            <span id="cost-pet-dragon" class="text-[9px] text-yellow-300 mt-0.5">💰 8.5K</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Phoenix Pet Card -->
+                <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition hover:bg-gray-900">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 bg-amber-950/30 border border-amber-500/20 rounded-xl flex items-center justify-center">
+                            <svg viewBox="0 0 100 100" class="w-10 h-10 drop-shadow-md">
+                                <path d="M 50 15 Q 30 50 50 85 Q 70 50 50 15 Z" fill="#eab308" />
+                                <circle cx="50" cy="40" r="12" fill="#ca8a04" />
+                                <circle cx="46" cy="38" r="2" fill="#ffffff" />
+                                <circle cx="54" cy="38" r="2" fill="#ffffff" />
+                                <polygon points="50,44 47,48 53,48" fill="#f97316" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="font-black text-sm text-amber-300">凰羽：不灭星焰凤凰</h4>
+                            <p class="text-[10px] text-gray-400">涅槃重生的星宿，散落的永恒火星燃尽深渊</p>
+                            <p class="text-xs text-amber-400 font-bold mt-1">等阶: <span id="pet-phoenix-lvl">未解锁</span> | 增益: +<span id="pet-phoenix-dps">5K</span> DPS</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 justify-end">
+                        <button onclick="controlPet('phoenix', 'equip')" id="btn-pet-phoenix-equip" class="hidden px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-[11px] font-bold rounded-lg text-gray-200 transition">出战</button>
+                        <button onclick="controlPet('phoenix', 'upgrade')" id="btn-pet-phoenix-buy" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-[11px] font-bold rounded-lg text-white transition flex flex-col items-center justify-center min-w-[70px]">
+                            <span id="lbl-pet-phoenix-buy">孵化</span>
+                            <span id="cost-pet-phoenix" class="text-[9px] text-yellow-300 mt-0.5">💰 50K</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: EQUIPMENT TAB (NEW) -->
+            <div id="tab-equipment" class="hidden space-y-3 flex-grow overflow-y-auto max-h-[620px] pr-1">
+                <!-- Slot 1: Weapon -->
+                <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex items-center justify-between hover:bg-gray-900 transition">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 bg-rose-950/40 border border-rose-500/20 rounded-lg flex items-center justify-center text-xl text-rose-400">
+                            <i id="icon-equip-weapon" class="fa-solid fa-sword-laser">🗡️</i>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-gray-500 font-black block">主力神兵</span>
+                            <h4 id="equip-weapon-name" class="font-bold text-sm text-gray-100">锈蚀铁剑</h4>
+                            <p class="text-xs text-rose-400 font-bold mt-0.5">等阶. <span id="lvl-equip-weapon">0</span> | +<span id="val-equip-weapon">0</span> 点击威力</p>
+                        </div>
+                    </div>
+                    <button onclick="upgradeEquipment('weapon')" id="btn-equip-weapon" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 disabled:bg-gray-850 disabled:text-gray-500 font-bold text-xs rounded-xl shadow-lg transition flex flex-col items-center justify-center min-w-[76px] text-white">
+                        <span>重铸</span>
+                        <span id="cost-equip-weapon" class="text-[10px] text-yellow-300 mt-0.5">💰 80</span>
+                    </button>
+                </div>
+
+                <!-- Slot 2: Armor -->
+                <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex items-center justify-between hover:bg-gray-900 transition">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 bg-sky-950/40 border border-sky-500/20 rounded-lg flex items-center justify-center text-xl text-sky-400">
+                            <i id="icon-equip-armor" class="fa-solid fa-shirt">🛡️</i>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-gray-500 font-black block">圣域法铠</span>
+                            <h4 id="equip-armor-name" class="font-bold text-sm text-gray-100">探险旧衣</h4>
+                            <p class="text-xs text-sky-400 font-bold mt-0.5">等阶. <span id="lvl-equip-armor">0</span> | +<span id="val-equip-armor">0%</span> 战利金币爆率</p>
+                        </div>
+                    </div>
+                    <button onclick="upgradeEquipment('armor')" id="btn-equip-armor" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 disabled:bg-gray-850 disabled:text-gray-500 font-bold text-xs rounded-xl shadow-lg transition flex flex-col items-center justify-center min-w-[76px] text-white">
+                        <span>强化</span>
+                        <span id="cost-equip-armor" class="text-[10px] text-yellow-300 mt-0.5">💰 300</span>
+                    </button>
+                </div>
+
+                <!-- Slot 3: Ring -->
+                <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex items-center justify-between hover:bg-gray-900 transition">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 bg-teal-950/40 border border-teal-500/20 rounded-lg flex items-center justify-center text-xl text-teal-400">
+                            <i id="icon-equip-ring" class="fa-solid fa-ring">💍</i>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-gray-500 font-black block">魔能指环</span>
+                            <h4 id="equip-ring-name" class="font-bold text-sm text-gray-100">学者石戒</h4>
+                            <p class="text-xs text-teal-400 font-bold mt-0.5">等阶. <span id="lvl-equip-ring">0</span> | +<span id="val-equip-ring">0%</span> 暴击率</p>
+                        </div>
+                    </div>
+                    <button onclick="upgradeEquipment('ring')" id="btn-equip-ring" class="px-4 py-2 bg-teal-600 hover:bg-teal-500 disabled:bg-gray-850 disabled:text-gray-500 font-bold text-xs rounded-xl shadow-lg transition flex flex-col items-center justify-center min-w-[76px] text-white">
+                        <span>开光</span>
+                        <span id="cost-equip-ring" class="text-[10px] text-yellow-300 mt-0.5">💰 1.5K</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 4: ACHIEVEMENTS PANEL -->
+            <div id="tab-achievements" class="hidden space-y-3 flex-grow overflow-y-auto max-h-[620px] pr-1">
+                <div class="bg-gray-900/80 border border-gray-800 rounded-xl p-4 space-y-4">
+                    <h3 class="text-sm font-black text-gray-200 flex items-center gap-2 border-b border-gray-800 pb-2">
+                        <i class="fa-solid fa-trophy text-yellow-400"></i>
+                        <span>史诗成就追踪（永久生效）</span>
+                    </h3>
+                    
+                    <!-- Ach 1: Clicks -->
+                    <div class="bg-gray-950/80 p-3 rounded-lg border border-gray-900 flex justify-between items-center">
+                        <div>
+                            <span class="text-[10px] text-gray-500 font-bold block">狂野之触</span>
+                            <span class="text-xs font-bold text-gray-300">累积手动点击战斗达 100 次</span>
+                        </div>
+                        <span id="ach-clicks-badge" class="text-[10px] font-bold px-2.5 py-1 bg-gray-900 border border-gray-800 text-gray-400 rounded-full">0 / 100</span>
+                    </div>
+
+                    <!-- Ach 2: Kills -->
+                    <div class="bg-gray-950/80 p-3 rounded-lg border border-gray-900 flex justify-between items-center">
+                        <div>
+                            <span class="text-[10px] text-gray-500 font-bold block">恶魔公敌</span>
+                            <span class="text-xs font-bold text-gray-300">累计猎杀魔物总数达 50 只</span>
+                        </div>
+                        <span id="ach-kills-badge" class="text-[10px] font-bold px-2.5 py-1 bg-gray-900 border border-gray-800 text-gray-400 rounded-full">0 / 50</span>
+                    </div>
+
+                    <!-- Ach 3: Bosses -->
+                    <div class="bg-gray-950/80 p-3 rounded-lg border border-gray-900 flex justify-between items-center">
+                        <div>
+                            <span class="text-[10px] text-gray-500 font-bold block">巨兽终结者</span>
+                            <span class="text-xs font-bold text-gray-300">征服大型深渊领主达 5 次</span>
+                        </div>
+                        <span id="ach-bosses-badge" class="text-[10px] font-bold px-2.5 py-1 bg-gray-900 border border-gray-800 text-gray-400 rounded-full">0 / 5</span>
+                    </div>
+
+                    <!-- Reset Options -->
+                    <div class="pt-4 border-t border-gray-800">
+                        <button onclick="triggerResetConfirm()" class="w-full py-2 bg-red-950/30 hover:bg-red-950/60 border border-red-900/60 hover:border-red-600 text-red-300 hover:text-red-100 rounded-xl text-xs font-bold transition">
+                            <i class="fa-solid fa-trash-can mr-1.5"></i> 重置并格式化历史存档
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Help / Stats summary -->
+            <div class="bg-gray-900/40 border border-gray-800 rounded-xl p-4 flex flex-col justify-between text-xs space-y-1.5 shadow">
+                <div class="flex justify-between">
+                    <span class="text-gray-500">累计怪物猎杀数:</span>
+                    <span id="stat-total-kills" class="font-extrabold text-gray-300">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-500">累积暴击触发数:</span>
+                    <span id="stat-total-crits" class="font-extrabold text-amber-500">0</span>
+                </div>
+                <p class="text-[10px] text-indigo-400 italic text-center mt-2 border-t border-gray-950 pt-2"><i class="fa-solid fa-shield-cat mr-1"></i> 宠物与武器数据支持实时云同步，挂机更加省心</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Built-in Custom Dark Modal for Confirmations -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 backdrop-blur-sm px-4">
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl relative">
+            <div class="w-16 h-16 bg-red-950/50 border border-red-600/30 text-red-500 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 animate-bounce">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-black text-gray-100 mb-2">神力轮回警报！</h3>
+            <p class="text-xs text-gray-400 leading-relaxed mb-6">您确定要放弃所有契约宠物、强化属性、重铸神兵吗？所有修行金币将被彻底清除！</p>
+            <div class="flex gap-3">
+                <button onclick="closeModal()" class="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl font-bold text-xs transition">
+                    我再想想
+                </button>
+                <button onclick="executeReset()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl font-bold text-xs shadow-lg transition">
+                    决心重来
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast notifications container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <footer class="bg-gray-950/80 border-t border-gray-900/80 py-4 text-center mt-4">
+        <p class="text-[10px] text-gray-600 tracking-wider">© 2026 《暗影远征：宠物与神兵》. 由 HTML Web Audio API & 纯 JS 驱动引擎强力支持.</p>
+    </footer>
+
+    <script>
+        // --- NATIVE SOUNDS SYNTHESIZER (Web Audio API) ---
+        let isMuted = false;
+        let audioCtx = null;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSynthSound(type) {
+            if (isMuted) return;
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                
+                osc.connect(gainNode);
+                gainNode.connect(ctx.destination);
+                
+                const now = ctx.currentTime;
+
+                if (type === 'hit') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(140, now);
+                    osc.frequency.exponentialRampToValueAtTime(30, now + 0.12);
+                    gainNode.gain.setValueAtTime(0.3, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'crit') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.22);
+                    gainNode.gain.setValueAtTime(0.4, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } else if (type === 'coin') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(850, now);
+                    osc.frequency.setValueAtTime(1150, now + 0.06);
+                    gainNode.gain.setValueAtTime(0.18, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } else if (type === 'upgrade' || type === 'equip_sound') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(330, now); // E4
+                    osc.frequency.setValueAtTime(440, now + 0.08); // A4
+                    osc.frequency.setValueAtTime(554, now + 0.16); // C#5
+                    osc.frequency.setValueAtTime(660, now + 0.24); // E5
+                    gainNode.gain.setValueAtTime(0.2, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'pet_sound') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+                    gainNode.gain.setValueAtTime(0.15, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'boss_spawn') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(120, now);
+                    osc.frequency.linearRampToValueAtTime(75, now + 0.6);
+                    gainNode.gain.setValueAtTime(0.35, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                }
+            } catch (e) {
+                console.warn('音频核心加载失败，但不影响核心游玩:', e);
+            }
+        }
+
+        function toggleSound() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('sound-icon');
+            if (isMuted) {
+                icon.className = 'fa-solid fa-volume-xmark text-red-500';
+                showToast("🔊 游戏静音已开启");
+            } else {
+                icon.className = 'fa-solid fa-volume-high text-gray-300';
+                getAudioContext();
+                playSynthSound('coin');
+                showToast("🔊 战报音效已开，听觉盛宴开始！");
+            }
+        }
+
+        // --- GAME SYSTEM DATA & CONFIGS ---
+        // Equipment Progression Lists
+        const EQUIP_WEAPON_NAMES = ["锈蚀铁剑", "淬火精钢刃", "破空长剑", "圣骑士巨剑", "泰坦弑魔斩", "九天伏魔仙剑", "太古无影断魂神兵"];
+        const EQUIP_ARMOR_NAMES = ["旅人旧衣", "皮质软甲", "精炼玄钢铠", "圣堂骑士重铠", "守护者荆棘甲", "星河九转神御法甲", "鸿蒙诸神庇护法衣"];
+        const EQUIP_RING_NAMES = ["斑驳石戒", "学徒铜戒", "暗夜秘银指环", "虚空编织圣戒", "远古魔神印记环", "造化天命轮回主宰"];
+
+        // Initial Game State Setup
+        let state = {
+            gold: 0,
+            stage: 1,
+            subStage: 1, 
+            upgrades: {
+                click_dmg: { lvl: 1, val: 10 },
+                dps: { lvl: 0, val: 0 },
+                crit: { lvl: 1, val: 5 }, 
+                gold_mult: { lvl: 1, val: 1.0 }
+            },
+            pets: {
+                active: 'none', // 'slime', 'wolf', 'dragon', 'phoenix'
+                slime: { lvl: 0, dps: 15, baseCost: 150 },
+                wolf: { lvl: 0, dps: 100, baseCost: 1200 },
+                dragon: { lvl: 0, dps: 800, baseCost: 8500 },
+                phoenix: { lvl: 0, dps: 5000, baseCost: 50000 }
+            },
+            equipment: {
+                weapon: { lvl: 0, val: 0 }, // Raises Click DMG
+                armor: { lvl: 0, val: 0 },  // Raises Gold Multiplier %
+                ring: { lvl: 0, val: 0 }    // Raises Crit rate %
+            },
+            history: {
+                totalClicks: 0,
+                totalKills: 0,
+                totalCrits: 0,
+                totalBosses: 0
+            }
+        };
+
+        let currentMonster = null;
+        let dpsClock = null;
+        let bossTimerClock = null;
+        let bossTimeRemaining = 30; 
+        const TOTAL_SUBSTAGES = 10; 
+
+        // --- PROCEDURAL GENERATED VISUAL ARTWORKS (SVGs inside JS) ---
+        // Get Vector Graphic for Monsters
+        function getMonsterSVG(stage, isBoss) {
+            const seed = (stage % 4);
+            const colorPrimary = isBoss ? '#f43f5e' : ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6'][seed];
+            const colorSecondary = isBoss ? '#9f1239' : ['#047857', '#1d4ed8', '#b45309', '#6d28d9'][seed];
+            const sizeMultiplier = isBoss ? 'scale(1.2) translate(-8,-8)' : 'scale(1)';
+
+            if (isBoss) {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_0_25px_rgba(239,68,68,0.55)]">
+                    <g transform="${sizeMultiplier}">
+                        <path d="M 10 40 Q 25 10 50 35 Q 75 10 90 40 Q 50 60 10 40 Z" fill="#4c0519" opacity="0.8"/>
+                        <path d="M 30 25 L 15 10 Q 35 15 40 25 Z" fill="#1e1b4b"/>
+                        <path d="M 70 25 L 85 10 Q 65 15 60 25 Z" fill="#1e1b4b"/>
+                        <ellipse cx="50" cy="55" rx="30" ry="25" fill="${colorPrimary}" />
+                        <ellipse cx="50" cy="45" rx="22" ry="20" fill="${colorSecondary}" />
+                        <polygon points="35,42 45,45 38,48" fill="#facc15" />
+                        <polygon points="65,42 55,45 62,48" fill="#facc15" />
+                        <path d="M 40 55 L 43 62 L 46 55 M 54 55 L 57 62 L 60 55" fill="#ffffff" />
+                        <circle cx="50" cy="55" r="8" stroke="#f43f5e" stroke-width="2" fill="none" stroke-dasharray="4" class="animate-spin-slow"/>
+                    </g>
+                </svg>`;
+            }
+
+            if (seed === 0) {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_15px_25px_rgba(16,185,129,0.35)]">
+                    <ellipse cx="50" cy="55" rx="32" ry="22" fill="${colorPrimary}" />
+                    <ellipse cx="50" cy="46" rx="27" ry="16" fill="${colorSecondary}" />
+                    <circle cx="40" cy="46" r="3.5" fill="#0f172a" />
+                    <circle cx="60" cy="46" r="3.5" fill="#0f172a" />
+                    <path d="M 44 54 Q 50 58 56 54" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                    <ellipse cx="34" cy="50" rx="3" ry="1.5" fill="#ef4444" opacity="0.6" />
+                    <ellipse cx="66" cy="50" rx="3" ry="1.5" fill="#ef4444" opacity="0.6" />
+                </svg>`;
+            } else if (seed === 1) {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_15px_25px_rgba(59,130,246,0.3)]">
+                    <path d="M 20 40 Q 20 70 50 80 Q 80 70 80 40 Z" fill="#475569" opacity="0.6"/>
+                    <rect x="36" y="28" width="28" height="28" rx="10" fill="#f1f5f9" />
+                    <rect x="42" y="52" width="16" height="12" fill="#f1f5f9" />
+                    <circle cx="44" cy="40" r="4.5" fill="${colorPrimary}" />
+                    <circle cx="56" cy="40" r="4.5" fill="${colorPrimary}" />
+                    <polygon points="50,46 48,50 52,50" fill="#0f172a" />
+                    <line x1="45" y1="58" x2="45" y2="62" stroke="#0f172a" stroke-width="2"/>
+                    <line x1="50" y1="58" x2="50" y2="62" stroke="#0f172a" stroke-width="2"/>
+                    <line x1="55" y1="58" x2="55" y2="62" stroke="#0f172a" stroke-width="2"/>
+                </svg>`;
+            } else if (seed === 2) {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_15px_25px_rgba(245,158,11,0.35)]">
+                    <path d="M 15 30 Q 30 25 40 45 M 10 45 Q 25 45 40 50 M 15 65 Q 30 55 42 55" stroke="${colorSecondary}" stroke-width="4" stroke-linecap="round" fill="none"/>
+                    <path d="M 85 30 Q 70 25 60 45 M 90 45 Q 75 45 60 50 M 85 65 Q 70 55 58 55" stroke="${colorSecondary}" stroke-width="4" stroke-linecap="round" fill="none"/>
+                    <circle cx="50" cy="50" r="18" fill="${colorPrimary}"/>
+                    <circle cx="50" cy="38" r="11" fill="${colorSecondary}"/>
+                    <circle cx="45" cy="34" r="2" fill="#ffffff" />
+                    <circle cx="55" cy="34" r="2" fill="#ffffff" />
+                    <circle cx="48" cy="39" r="1.5" fill="#ffffff" />
+                    <circle cx="52" cy="39" r="1.5" fill="#ffffff" />
+                </svg>`;
+            } else {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_15px_25px_rgba(139,92,246,0.4)]">
+                    <path d="M 50 85 Q 35 70 38 50 Q 50 30 62 50 Q 65 70 50 85 Z" fill="url(#ghost-grad)" />
+                    <circle cx="50" cy="42" r="16" fill="${colorPrimary}" />
+                    <path d="M 38 42 C 38 25 62 25 62 42 C 62 48 38 48 38 42 Z" fill="#581c87" />
+                    <ellipse cx="44" cy="42" rx="3" ry="1.5" fill="#c084fc" />
+                    <ellipse cx="56" cy="42" rx="3" ry="1.5" fill="#c084fc" />
+                    <defs>
+                        <linearGradient id="ghost-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="${colorSecondary}"/>
+                            <stop offset="100%" stop-color="#080c14" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`;
+            }
+        }
+
+        // Get Vector Graphic for Friendly Pets
+        function getPetSVG(petKey) {
+            if (petKey === 'none') {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full opacity-40">
+                    <circle cx="50" cy="50" r="30" stroke="#475569" stroke-width="2" stroke-dasharray="4" fill="none" />
+                    <path d="M 50 38 L 50 62 M 38 50 L 62 50" stroke="#475569" stroke-width="3" stroke-linecap="round" />
+                </svg>`;
+            }
+            if (petKey === 'slime') {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full">
+                    <ellipse cx="50" cy="58" rx="24" ry="16" fill="#3b82f6" />
+                    <ellipse cx="50" cy="50" rx="20" ry="11" fill="#60a5fa" />
+                    <circle cx="43" cy="48" r="2.5" fill="#0f172a" />
+                    <circle cx="57" cy="48" r="2.5" fill="#0f172a" />
+                    <path d="M 46 54 Q 50 57 54 54" stroke="#0f172a" stroke-width="2" fill="none" />
+                </svg>`;
+            }
+            if (petKey === 'wolf') {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full">
+                    <rect x="32" y="38" width="36" height="36" rx="10" fill="#a855f7" />
+                    <polygon points="32,38 18,18 42,38" fill="#7e22ce" />
+                    <polygon points="68,38 82,18 58,38" fill="#7e22ce" />
+                    <circle cx="42" cy="52" r="3.5" fill="#facc15" />
+                    <circle cx="58" cy="52" r="3.5" fill="#facc15" />
+                    <polygon points="50,58 46,64 54,64" fill="#0f172a" />
+                </svg>`;
+            }
+            if (petKey === 'dragon') {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full">
+                    <path d="M 25 45 Q 15 20 35 35 M 75 45 Q 85 20 65 35" stroke="#9f1239" stroke-width="4" fill="none" />
+                    <circle cx="50" cy="55" r="20" fill="#ef4444" />
+                    <circle cx="50" cy="45" r="16" fill="#f87171" />
+                    <circle cx="44" cy="42" r="3" fill="#facc15" />
+                    <circle cx="56" cy="42" r="3" fill="#facc15" />
+                    <polygon points="50,52 47,56 53,56" fill="#0f172a" />
+                </svg>`;
+            }
+            if (petKey === 'phoenix') {
+                return `
+                <svg viewBox="0 0 100 100" class="w-full h-full">
+                    <path d="M 50 15 Q 30 50 50 85 Q 70 50 50 15 Z" fill="#fbbf24" />
+                    <circle cx="50" cy="40" r="13" fill="#d97706" />
+                    <circle cx="45" cy="37" r="2.5" fill="#ffffff" />
+                    <circle cx="55" cy="37" r="2.5" fill="#ffffff" />
+                    <polygon points="50,45 47,50 53,50" fill="#ea580c" />
+                </svg>`;
+            }
+        }
+
+        // --- CORE UI/UX ALERTS & TOASTS ---
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'bg-gray-900 border border-gray-800 px-4 py-3 rounded-xl text-xs font-bold shadow-2xl flex items-center gap-2 border-l-4 border-l-indigo-500 transition-opacity duration-300 min-w-[200px] text-gray-100 animate-slide-in';
+            toast.innerHTML = `<i class="fa-solid fa-paw text-indigo-400"></i> <span class="flex-grow">${message}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function createFloatingText(x, y, text, type = 'normal') {
+            const container = document.getElementById('particle-container');
+            const textNode = document.createElement('div');
+            textNode.className = 'floating-text';
+            textNode.style.left = `${x}px`;
+            textNode.style.top = `${y}px`;
+
+            if (type === 'crit') {
+                textNode.className += ' text-amber-400 text-3xl font-black italic tracking-wide';
+                textNode.innerText = `🔥 ${text}!`;
+            } else if (type === 'gold') {
+                textNode.className += ' text-yellow-400 text-lg font-extrabold';
+                textNode.innerText = `+${text} 💰`;
+            } else if (type === 'pet') {
+                textNode.className += ' text-indigo-400 text-base font-extrabold';
+                textNode.innerText = `🐾 -${text}`;
+            } else {
+                textNode.className += ' text-red-500 text-xl font-black';
+                textNode.innerText = `-${text}`;
+            }
+
+            container.appendChild(textNode);
+            setTimeout(() => textNode.remove(), 750);
+        }
+
+        function triggerDamageFlashAndShake(isCrit) {
+            const monsterContainer = document.getElementById('monster-container');
+            const battlePanel = document.getElementById('battle-panel');
+
+            // Flash Monster
+            monsterContainer.classList.remove('monster-damaged');
+            void monsterContainer.offsetWidth; // Trigger reflow
+            monsterContainer.classList.add('monster-damaged');
+
+            // Hard Screen Shake for critical hits
+            if (isCrit) {
+                battlePanel.classList.remove('shake');
+                void battlePanel.offsetWidth;
+                battlePanel.classList.add('shake');
+                setTimeout(() => battlePanel.classList.remove('shake'), 200);
+            }
+        }
+
+        function spawnCoinParticles(x, y, count = 6) {
+            const container = document.getElementById('particle-container');
+            for (let i = 0; i < count; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'coin-particle';
+                particle.style.left = `${x}px`;
+                particle.style.top = `${y}px`;
+
+                const randomX = (Math.random() - 0.5) * 160;
+                const randomY = -80 - (Math.random() * 80);
+
+                particle.style.setProperty('--x', `${randomX}px`);
+                particle.style.setProperty('--y', `${randomY}px`);
+
+                container.appendChild(particle);
+                setTimeout(() => particle.remove(), 650);
+            }
+        }
+
+        // --- RPG CALCULATIONS MECHANICS ---
+        function getClickDmg() {
+            const weaponLevel = state.equipment.weapon.lvl;
+            const weaponBonus = weaponLevel * 25; // Weapon grants huge flat dmg
+            return state.upgrades.click_dmg.val + weaponBonus;
+        }
+
+        function getDps() {
+            let activePetDps = 0;
+            if (state.pets.active !== 'none') {
+                const petObj = state.pets[state.pets.active];
+                activePetDps = petObj.lvl * petObj.dps;
+            }
+            return state.upgrades.dps.val + activePetDps;
+        }
+
+        function getCritChance() {
+            const ringBonus = state.equipment.ring.lvl * 2; // Ring grants +2% crit chance
+            return Math.min(85, state.upgrades.crit.val + ringBonus);
+        }
+
+        function getGoldMult() {
+            const armorBonus = state.equipment.armor.lvl * 0.15; // Armor grants +15% gold multiplier
+            return state.upgrades.gold_mult.val + armorBonus;
+        }
+
+        // Get Name of Equipment based on Level Tier
+        function getEquipName(type, level) {
+            if (level === 0) return "无装备";
+            const index = Math.min(EQUIP_WEAPON_NAMES.length - 1, Math.floor((level - 1) / 5));
+            if (type === 'weapon') return `${EQUIP_WEAPON_NAMES[index]} +${level}`;
+            if (type === 'armor') return `${EQUIP_ARMOR_NAMES[index]} +${level}`;
+            if (type === 'ring') return `${EQUIP_RING_NAMES[index]} +${level}`;
+        }
+
+        // Cost Calculation for Equipment Upgrades
+        function getEquipPrice(type) {
+            const currentLevel = state.equipment[type].lvl;
+            if (type === 'weapon') {
+                return Math.floor(80 * Math.pow(1.22, currentLevel));
+            } else if (type === 'armor') {
+                return Math.floor(300 * Math.pow(1.24, currentLevel));
+            } else if (type === 'ring') {
+                return Math.floor(1500 * Math.pow(1.30, currentLevel));
+            }
+            return 999999;
+        }
+
+        // Cost Calculation for Pets Upgrades/Incubation
+        function getPetPrice(key) {
+            const currentLevel = state.pets[key].lvl;
+            const baseCost = state.pets[key].baseCost;
+            return Math.floor(baseCost * Math.pow(1.35, currentLevel));
+        }
+
+        // --- STAGE & MONSTER SPAWNS ---
+        function getStageMonsterName(stage, isBoss) {
+            if (isBoss) {
+                const bossNames = ["【九天凶鳌】幽暗之甲", "【混沌邪魔】哈迪卡斯", "【末日死骑】阿尔塞斯", "【至尊影龙】拉格纳罗斯"];
+                return bossNames[(Math.floor(stage / 10) - 1) % bossNames.length];
+            }
+            const prefixes = ["狂暴的", "嗜血的", "魔化的", "受污染的", "幽影中的", "虚空的"];
+            const baseNames = ["幽影泥魔", "骷髅卫士", "剧毒猎手", "不灭游魂", "深渊爬行者"];
+            const p = prefixes[stage % prefixes.length];
+            const b = baseNames[Math.floor(Math.random() * baseNames.length)];
+            return `${p}${b}`;
+        }
+
+        function initMonster() {
+            const isBoss = (state.subStage === TOTAL_SUBSTAGES);
+            
+            // Health Growth Formula
+            const multiplier = Math.pow(1.28, state.stage - 1);
+            const baseHp = isBoss ? 450 : 50;
+            const maxHp = Math.floor(baseHp * multiplier);
+
+            // Gold Reward Formula
+            const baseGold = isBoss ? 80 : 10;
+            const goldReward = Math.floor(baseGold * Math.pow(1.22, state.stage - 1) * getGoldMult());
+
+            currentMonster = {
+                name: getStageMonsterName(state.stage, isBoss),
+                maxHp: maxHp,
+                hp: maxHp,
+                gold: Math.max(1, goldReward),
+                isBoss: isBoss
+            };
+
+            // Set up Boss timer clock
+            clearInterval(bossTimerClock);
+            const timerContainer = document.getElementById('boss-timer-container');
+            if (isBoss) {
+                bossTimeRemaining = 30.0;
+                timerContainer.classList.remove('hidden');
+                document.getElementById('boss-timer').innerText = `30.0s`;
+                
+                playSynthSound('boss_spawn');
+                logMsg(`⚠️ 【魔王警告】：狂暴的深渊首领 - ${currentMonster.name} 挡在面前！限时 30.0s 灭杀它！`, 'text-red-500 font-bold');
+
+                bossTimerClock = setInterval(() => {
+                    bossTimeRemaining -= 0.1;
+                    if (bossTimeRemaining <= 0) {
+                        bossTimeRemaining = 0;
+                        clearInterval(bossTimerClock);
+                        handleBossDefeatFailure();
+                    }
+                    document.getElementById('boss-timer').innerText = `${bossTimeRemaining.toFixed(1)}s`;
+                }, 100);
+            } else {
+                timerContainer.classList.add('hidden');
+            }
+
+            renderMonster();
+        }
+
+        function renderMonster() {
+            if (!currentMonster) return;
+            document.getElementById('monster-name').innerText = currentMonster.name;
+            document.getElementById('monster-hp-txt').innerText = `${formatNum(currentMonster.hp)} / ${formatNum(currentMonster.maxHp)}`;
+            
+            const pct = (currentMonster.hp / currentMonster.maxHp) * 100;
+            document.getElementById('monster-hp-bar').style.width = `${Math.max(0, pct)}%`;
+
+            const container = document.getElementById('monster-container');
+            container.innerHTML = getMonsterSVG(state.stage, currentMonster.isBoss);
+        }
+
+        // --- INTERACTION & MANUAL BATTLE ---
+        document.getElementById('click-target').addEventListener('mousedown', (event) => {
+            getAudioContext(); 
+            if (!currentMonster) return;
+
+            let dmg = getClickDmg();
+            const isCrit = (Math.random() * 100) < getCritChance();
+
+            if (isCrit) {
+                dmg *= 3; 
+                playSynthSound('crit');
+                state.history.totalCrits++;
+            } else {
+                playSynthSound('hit');
+            }
+
+            currentMonster.hp -= dmg;
+            state.history.totalClicks++;
+
+            // Create Visual Damage floating text
+            const rect = event.currentTarget.getBoundingClientRect();
+            const posX = event.clientX - rect.left;
+            const posY = event.clientY - rect.top;
+
+            createFloatingText(posX, posY, dmg, isCrit ? 'crit' : 'normal');
+            triggerDamageFlashAndShake(isCrit);
+
+            if (currentMonster.hp <= 0) {
+                processMonsterLoot(posX, posY);
+            } else {
+                renderMonster();
+            }
+
+            saveGame();
+            updateUI();
+        });
+
+        // AUTO DPS TIMERS (Including Pet Combat Execution)
+        function runDpsTick() {
+            if (!currentMonster) return;
+            const currentDps = getDps();
+            if (currentDps <= 0) return;
+            
+            // 10 ticks per second for smoother visual health bar depletion
+            const dpsPerFrame = Math.max(1, Math.floor(currentDps / 10));
+            currentMonster.hp -= dpsPerFrame;
+
+            // Give active pet visual attack bounce on occasional intervals
+            if (state.pets.active !== 'none' && Math.random() < 0.1) {
+                const petBox = document.getElementById('active-pet-render');
+                petBox.classList.remove('pet-idle');
+                petBox.classList.add('pet-attack');
+                playSynthSound('pet_sound');
+                setTimeout(() => {
+                    petBox.classList.remove('pet-attack');
+                    petBox.classList.add('pet-idle');
+                }, 350);
+
+                // Flash passive damage splash visually
+                createFloatingText(120 + (Math.random() * 40), 100 + (Math.random() * 50), dpsPerFrame, 'pet');
+            }
+
+            if (currentMonster.hp <= 0) {
+                processMonsterLoot(220, 150);
+            } else {
+                renderMonster();
+            }
+        }
+
+        function processMonsterLoot(spawnX, spawnY) {
+            clearInterval(bossTimerClock);
+            
+            const goldEarned = currentMonster.gold;
+            state.gold += goldEarned;
+            state.history.totalKills++;
+
+            playSynthSound('coin');
+            spawnCoinParticles(spawnX, spawnY, currentMonster.isBoss ? 12 : 5);
+            createFloatingText(spawnX, spawnY, goldEarned, 'gold');
+
+            logMsg(`☠️ 消灭了 ${currentMonster.name}！收集了 💰 ${goldEarned} 魂币！`);
+
+            if (currentMonster.isBoss) {
+                state.stage++;
+                state.subStage = 1;
+                state.history.totalBosses++;
+                showToast(`🎉 成功击杀大魔王！远征推进至第 ${state.stage} 关！`);
+                logMsg(`🌟 征伐胜利！成功挺进至深渊第 ${state.stage} 阶深谷！`, 'text-indigo-400 font-bold');
+            } else {
+                state.subStage++;
+                if (state.subStage > TOTAL_SUBSTAGES) {
+                    state.subStage = TOTAL_SUBSTAGES;
+                } else if (state.subStage === TOTAL_SUBSTAGES) {
+                    showToast(`⚠️ 首领来袭预警！`);
+                }
+            }
+
+            saveGame();
+            updateUI();
+            initMonster();
+        }
+
+        function handleBossDefeatFailure() {
+            showToast("❌ 决战超时，挑战失败！被迫返回重修。");
+            logMsg(`💔 挑战大魔王超时失败！被狂风卷回并安全撤退到 关卡 ${state.stage}-1 重整旗鼓。`, 'text-red-400');
+            state.subStage = 1;
+            saveGame();
+            updateUI();
+            initMonster();
+        }
+
+        function changeStage(delta) {
+            const target = state.stage + delta;
+            if (target < 1) return;
+
+            if (delta > 0 && state.subStage < TOTAL_SUBSTAGES) {
+                showToast("🔒 当前地图魔气尚未扫除净尽！");
+                return;
+            }
+
+            state.stage = target;
+            state.subStage = 1; 
+            
+            logMsg(`🚀 穿越星门：您已手动穿梭至第 ${state.stage} 关。`);
+            saveGame();
+            updateUI();
+            initMonster();
+        }
+
+        // --- SHOPPERS MERCHANDISE - UPGRADES & PETS & EQUIPMENTS ---
+        // TAB 1: ATTRIBUTES UPGRADE
+        function getUpgradePrice(key) {
+            const currentLevel = state.upgrades[key].lvl;
+            if (key === 'click_dmg') {
+                return Math.floor(10 * Math.pow(1.15, currentLevel - 1));
+            } else if (key === 'dps') {
+                return Math.floor(50 * Math.pow(1.20, currentLevel));
+            } else if (key === 'crit') {
+                return Math.floor(150 * Math.pow(1.30, currentLevel - 1));
+            } else if (key === 'gold_mult') {
+                return Math.floor(250 * Math.pow(1.25, currentLevel - 1));
+            }
+            return 99999999;
+        }
+
+        function buyUpgrade(key) {
+            const cost = getUpgradePrice(key);
+            if (state.gold >= cost) {
+                state.gold -= cost;
+                state.upgrades[key].lvl++;
+
+                if (key === 'click_dmg') {
+                    state.upgrades[key].val = state.upgrades[key].lvl * 10;
+                } else if (key === 'dps') {
+                    state.upgrades[key].val = state.upgrades[key].lvl * 4 + Math.floor(Math.pow(state.upgrades[key].lvl, 1.3));
+                } else if (key === 'crit') {
+                    state.upgrades[key].val = Math.min(60, 5 + (state.upgrades[key].lvl - 1) * 2);
+                } else if (key === 'gold_mult') {
+                    state.upgrades[key].val = 1.0 + (state.upgrades[key].lvl - 1) * 0.15;
+                }
+
+                playSynthSound('upgrade');
+                logMsg(`⚡ 技能精进：[${key === 'click_dmg' ? '斩击威力' : key === 'dps' ? '异界契约' : key === 'crit' ? '弱点奥义' : '洗礼金币'}] 已升阶至 Lv.${state.upgrades[key].lvl}`);
+                showToast("✨ 战技突破，个人属性大幅增幅！");
+            } else {
+                showToast("🪙 魂币不足，快打怪赚取资源！");
+            }
+
+            saveGame();
+            updateUI();
+        }
+
+        // TAB 2: PETS CONTROL (SUMMON & LEVEL UP)
+        function controlPet(petKey, action) {
+            const petObj = state.pets[petKey];
+            if (!petObj) return;
+
+            if (action === 'upgrade') {
+                const cost = getPetPrice(petKey);
+                if (state.gold >= cost) {
+                    state.gold -= cost;
+                    petObj.lvl++;
+                    playSynthSound('upgrade');
+                    
+                    if (petObj.lvl === 1) {
+                        state.pets.active = petKey; // Auto-equip first-time summoned pets
+                        showToast(`🐣 孵化成功！【${getPetChinaName(petKey)}】诞生并加入了您的战斗！`);
+                        logMsg(`🐣 成功孵化神宠契约：出战宠物【${getPetChinaName(petKey)}】！`, 'text-indigo-400 font-bold');
+                    } else {
+                        showToast(`✨ 【${getPetChinaName(petKey)}】等阶提升，灵气大涨！`);
+                        logMsg(`🐾 宠物培养：【${getPetChinaName(petKey)}】升级到了阶级 ${petObj.lvl}！秒伤巨幅攀升。`);
+                    }
+                } else {
+                    showToast("🪙 魂币不足以支撑孵化/培育费用！");
+                }
+            } else if (action === 'equip') {
+                if (petObj.lvl > 0) {
+                    state.pets.active = petKey;
+                    playSynthSound('equip_sound');
+                    showToast(`🐾 出战指派：指派【${getPetChinaName(petKey)}】协助作战！`);
+                    logMsg(`👉 已将【${getPetChinaName(petKey)}】派遣至战斗最前线协助。`);
+                }
+            }
+
+            saveGame();
+            updateUI();
+        }
+
+        function getPetChinaName(key) {
+            const names = { slime: "波波(史莱姆)", wolf: "疾风(雷影刃狼)", dragon: "烈焰(熔岩龙)", phoenix: "凰羽(不灭凤)" };
+            return names[key] || "无";
+        }
+
+        // TAB 3: EQUIPMENT MANAGEMENT
+        function upgradeEquipment(type) {
+            const cost = getEquipPrice(type);
+            if (state.gold >= cost) {
+                state.gold -= cost;
+                state.equipment[type].lvl++;
+                
+                playSynthSound('upgrade');
+                const newEquipName = getEquipName(type, state.equipment[type].lvl);
+                showToast(`🗡️ 重铸巨著：【${newEquipName}】锻造成功！`);
+                logMsg(`🛠️ 铁匠铺捷报：成功将装备重铸升至阶级 ${state.equipment[type].lvl} -> ${newEquipName}！`);
+            } else {
+                showToast("🪙 魂币余额不足，无法开始此项神装重铸工作！");
+            }
+
+            saveGame();
+            updateUI();
+        }
+
+        // --- LOCAL STORAGE SECURITY BACKUP & FORMATTER ---
+        function saveGame() {
+            localStorage.setItem('shadow_quest_data_backup_v5', JSON.stringify(state));
+        }
+
+        function loadGame() {
+            const backup = localStorage.getItem('shadow_quest_data_backup_v5');
+            if (backup) {
+                try {
+                    const parsed = JSON.parse(backup);
+                    if (parsed.gold !== undefined) state.gold = parsed.gold;
+                    if (parsed.stage !== undefined) state.stage = parsed.stage;
+                    if (parsed.subStage !== undefined) state.subStage = parsed.subStage;
+                    
+                    if (parsed.upgrades) {
+                        for (let k in state.upgrades) {
+                            if (parsed.upgrades[k]) state.upgrades[k] = parsed.upgrades[k];
+                        }
+                    }
+                    if (parsed.pets) {
+                        for (let k in state.pets) {
+                            if (parsed.pets[k]) state.pets[k] = parsed.pets[k];
+                        }
+                    }
+                    if (parsed.equipment) {
+                        for (let k in state.equipment) {
+                            if (parsed.equipment[k]) state.equipment[k] = parsed.equipment[k];
+                        }
+                    }
+                    if (parsed.history) {
+                        for (let k in state.history) {
+                            if (parsed.history[k]) state.history[k] = parsed.history[k];
+                        }
+                    }
+                } catch (e) {
+                    console.error("加载云端数据时损坏:", e);
+                }
+            }
+        }
+
+        // Beautiful Game-Built modal rather than window.confirm
+        function triggerResetConfirm() {
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function executeReset() {
+            closeModal();
+            localStorage.removeItem('shadow_quest_data_backup_v5');
+            state = {
+                gold: 0,
+                stage: 1,
+                subStage: 1,
+                upgrades: {
+                    click_dmg: { lvl: 1, val: 10 },
+                    dps: { lvl: 0, val: 0 },
+                    crit: { lvl: 1, val: 5 },
+                    gold_mult: { lvl: 1, val: 1.0 }
+                },
+                pets: {
+                    active: 'none',
+                    slime: { lvl: 0, dps: 15, baseCost: 150 },
+                    wolf: { lvl: 0, dps: 100, baseCost: 1200 },
+                    dragon: { lvl: 0, dps: 800, baseCost: 8500 },
+                    phoenix: { lvl: 0, dps: 5000, baseCost: 50000 }
+                },
+                equipment: {
+                    weapon: { lvl: 0, val: 0 },
+                    armor: { lvl: 0, val: 0 },
+                    ring: { lvl: 0, val: 0 }
+                },
+                history: {
+                    totalClicks: 0,
+                    totalKills: 0,
+                    totalCrits: 0,
+                    totalBosses: 0
+                }
+            };
+            saveGame();
+            updateUI();
+            initMonster();
+            showToast("🍃 成功激活时空法则，进入圣光轮回！");
+            logMsg("⚔️ 轮回法阵启动！您已经失去了所有的宠物和神装备，重新回到起点。", 'text-gray-400');
+        }
+
+        // --- GUI UPDATES ENGINE & FORMATTERS ---
+        function formatNum(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(2) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num;
+        }
+
+        function logMsg(text, classes = '') {
+            const logBox = document.getElementById('log-box');
+            const item = document.createElement('div');
+            item.className = classes;
+            item.innerHTML = `&gt; ${text}`;
+            logBox.appendChild(item);
+            logBox.scrollTop = logBox.scrollHeight;
+
+            while (logBox.children.length > 30) {
+                logBox.removeChild(logBox.firstChild);
+            }
+        }
+
+        function updateUI() {
+            // Stats Top Bars
+            document.getElementById('gold-counter').innerText = formatNum(state.gold);
+            
+            // Overall Battle level: Aggregated levels
+            const totalLvl = state.upgrades.click_dmg.lvl + state.upgrades.dps.lvl + 
+                             state.equipment.weapon.lvl + state.equipment.armor.lvl + state.equipment.ring.lvl +
+                             (state.pets.slime.lvl + state.pets.wolf.lvl + state.pets.dragon.lvl + state.pets.phoenix.lvl);
+            document.getElementById('hero-level-display').innerText = `Lv.${totalLvl}`;
+
+            // Attack Spectators HUD
+            document.getElementById('hud-click-dmg').innerText = formatNum(getClickDmg());
+            document.getElementById('hud-dps').innerText = formatNum(getDps());
+            document.getElementById('hud-crit').innerText = `${getCritChance()}%`;
+            document.getElementById('hud-gold').innerText = `x${getGoldMult().toFixed(2)}`;
+
+            // Stage progress dots
+            const isBoss = (state.subStage === TOTAL_SUBSTAGES);
+            document.getElementById('stage-badge').innerText = isBoss ? `关卡 ${state.stage} [魔王]` : `关卡 ${state.stage}-${state.subStage}`;
+            document.getElementById('stage-progress-label').innerText = isBoss ? "⚠️ 决战领主之中" : `魔物进度: ${state.subStage} / ${TOTAL_SUBSTAGES}`;
+
+            const dotsContainer = document.getElementById('stage-dots');
+            dotsContainer.innerHTML = '';
+            for (let i = 1; i <= TOTAL_SUBSTAGES; i++) {
+                const dot = document.createElement('span');
+                if (i === TOTAL_SUBSTAGES) {
+                    dot.className = `w-4 h-4 rounded-full border border-red-500/80 flex items-center justify-center text-[10px] ${state.subStage >= i ? 'bg-red-500 text-white font-extrabold' : 'bg-transparent text-red-500'}`;
+                    dot.innerText = '☠️';
+                } else {
+                    dot.className = `w-2 h-2 rounded-full transition-all duration-300 ${state.subStage >= i ? 'bg-indigo-500 scale-110' : 'bg-gray-800'}`;
+                }
+                dotsContainer.appendChild(dot);
+            }
+
+            // Buttons controls
+            document.getElementById('btn-prev-stage').disabled = (state.stage <= 1);
+            document.getElementById('btn-next-stage').disabled = (state.subStage < TOTAL_SUBSTAGES);
+
+            // Left Side - Active Companion Display inside Arena
+            const companionRender = document.getElementById('active-pet-render');
+            const companionName = document.getElementById('active-pet-name');
+            companionRender.innerHTML = getPetSVG(state.pets.active);
+            if (state.pets.active === 'none') {
+                companionName.innerText = "无随从出战";
+                companionName.className = "text-[10px] text-gray-500 mt-1";
+            } else {
+                companionName.innerText = getPetChinaName(state.pets.active);
+                companionName.className = "text-[10px] text-indigo-400 font-extrabold mt-1";
+            }
+
+            // TAB 1: Stat Upgrades Rendering
+            document.getElementById('lvl-click-dmg').innerText = state.upgrades.click_dmg.lvl;
+            document.getElementById('val-click-dmg').innerText = formatNum(state.upgrades.click_dmg.val);
+            document.getElementById('cost-click-dmg').innerText = `💰 ${formatNum(getUpgradePrice('click_dmg'))}`;
+
+            document.getElementById('lvl-dps').innerText = state.upgrades.dps.lvl;
+            document.getElementById('val-dps').innerText = formatNum(state.upgrades.dps.val);
+            document.getElementById('cost-dps').innerText = `💰 ${formatNum(getUpgradePrice('dps'))}`;
+
+            document.getElementById('lvl-crit').innerText = state.upgrades.crit.lvl;
+            document.getElementById('val-crit').innerText = state.upgrades.crit.val;
+            document.getElementById('cost-crit').innerText = `💰 ${formatNum(getUpgradePrice('crit'))}`;
+
+            document.getElementById('lvl-gold-mult').innerText = state.upgrades.gold_mult.lvl;
+            document.getElementById('val-gold-mult').innerText = state.upgrades.gold_mult.val.toFixed(2);
+            document.getElementById('cost-gold-mult').innerText = `💰 ${formatNum(getUpgradePrice('gold_mult'))}`;
+
+            // TAB 2: Pets Upgrades Card Rendering
+            const keys = ['slime', 'wolf', 'dragon', 'phoenix'];
+            keys.forEach(k => {
+                const pObj = state.pets[k];
+                const label = document.getElementById(`lbl-pet-${k}-buy`);
+                const costSpan = document.getElementById(`cost-pet-${k}`);
+                const lvlSpan = document.getElementById(`pet-${k}-lvl`);
+                const dpsSpan = document.getElementById(`pet-${k}-dps`);
+                const equipBtn = document.getElementById(`btn-pet-${k}-equip`);
+                const buyBtn = document.getElementById(`btn-pet-${k}-buy`);
+
+                dpsSpan.innerText = formatNum(pObj.lvl * pObj.dps || pObj.dps);
+
+                if (pObj.lvl > 0) {
+                    lvlSpan.innerText = `${pObj.lvl} 阶`;
+                    lvlSpan.className = "text-indigo-400 font-black";
+                    label.innerText = "培育";
+                    costSpan.innerText = `💰 ${formatNum(getPetPrice(k))}`;
+                    equipBtn.classList.remove('hidden');
+
+                    // If currently equipped/active
+                    if (state.pets.active === k) {
+                        equipBtn.innerText = "已出战 ⚔️";
+                        equipBtn.className = "px-3 py-1.5 bg-indigo-950 border border-indigo-500/50 text-[11px] font-black rounded-lg text-indigo-300 transition cursor-default";
+                    } else {
+                        equipBtn.innerText = "出战";
+                        equipBtn.className = "px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-[11px] font-bold rounded-lg text-gray-200 transition";
+                    }
+                } else {
+                    lvlSpan.innerText = "未激活";
+                    lvlSpan.className = "text-gray-500";
+                    label.innerText = "孵化";
+                    costSpan.innerText = `💰 ${formatNum(getPetPrice(k))}`;
+                    equipBtn.classList.add('hidden');
+                }
+
+                // Balance purchase capability buttons
+                triggerButtonAvailability(`btn-pet-${k}-buy`, state.gold, getPetPrice(k));
+            });
+
+            // TAB 3: Equipments Rendering
+            const equips = ['weapon', 'armor', 'ring'];
+            equips.forEach(eq => {
+                const eqObj = state.equipment[eq];
+                const lvlText = document.getElementById(`lvl-equip-${eq}`);
+                const valText = document.getElementById(`val-equip-${eq}`);
+                const costText = document.getElementById(`cost-equip-${eq}`);
+                const nameText = document.getElementById(`equip-${eq}-name`);
+
+                lvlText.innerText = eqObj.lvl;
+                nameText.innerText = getEquipName(eq, eqObj.lvl);
+
+                if (eq === 'weapon') {
+                    valText.innerText = eqObj.lvl * 25;
+                } else if (eq === 'armor') {
+                    valText.innerText = `${eqObj.lvl * 15}%`;
+                } else if (eq === 'ring') {
+                    valText.innerText = `${eqObj.lvl * 2}%`;
+                }
+
+                costText.innerText = `💰 ${formatNum(getEquipPrice(eq))}`;
+                triggerButtonAvailability(`btn-equip-${eq}`, state.gold, getEquipPrice(eq));
+            });
+
+            // Trigger buttons buy locks
+            triggerButtonAvailability('btn-up-click', state.gold, getUpgradePrice('click_dmg'));
+            triggerButtonAvailability('btn-up-dps', state.gold, getUpgradePrice('dps'));
+            triggerButtonAvailability('btn-up-crit', state.gold, getUpgradePrice('crit'));
+            triggerButtonAvailability('btn-up-gold', state.gold, getUpgradePrice('gold_mult'));
+
+            // Achievements tracking
+            document.getElementById('ach-clicks-badge').innerText = `${state.history.totalClicks} / 100`;
+            toggleBadgeStatus('ach-clicks-badge', state.history.totalClicks >= 100);
+
+            document.getElementById('ach-kills-badge').innerText = `${state.history.totalKills} / 50`;
+            toggleBadgeStatus('ach-kills-badge', state.history.totalKills >= 50);
+
+            document.getElementById('ach-bosses-badge').innerText = `${state.history.totalBosses} / 5`;
+            toggleBadgeStatus('ach-bosses-badge', state.history.totalBosses >= 5);
+
+            document.getElementById('stat-total-kills').innerText = state.history.totalKills;
+            document.getElementById('stat-total-crits').innerText = state.history.totalCrits;
+        }
+
+        function triggerButtonAvailability(btnId, wallet, price) {
+            const btn = document.getElementById(btnId);
+            if (btn) {
+                if (wallet >= price) {
+                    btn.removeAttribute('disabled');
+                } else {
+                    btn.setAttribute('disabled', 'true');
+                }
+            }
+        }
+
+        function toggleBadgeStatus(elemId, hasAchieved) {
+            const badge = document.getElementById(elemId);
+            if (hasAchieved) {
+                badge.className = 'text-[10px] font-bold px-2.5 py-1 bg-emerald-950/80 border border-emerald-500/60 text-emerald-300 rounded-full animate-bounce';
+                badge.innerText = '已征服 ✔️';
+            }
+        }
+
+        // --- TAB NAVIGATION SYSTEM ---
+        function switchTab(target) {
+            const tabs = ['tab-upgrades', 'tab-pets', 'tab-equipment', 'tab-achievements'];
+            tabs.forEach(t => document.getElementById(t).classList.add('hidden'));
+
+            const buttons = ['tab-btn-upgrade', 'tab-btn-pets', 'tab-btn-equipment', 'tab-btn-achievements'];
+            buttons.forEach(b => {
+                const btn = document.getElementById(b);
+                btn.className = "flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-gray-400 hover:text-white transition";
+            });
+
+            if (target === 'upgrade') {
+                document.getElementById('tab-upgrades').classList.remove('hidden');
+                document.getElementById('tab-btn-upgrade').className = "flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-white bg-indigo-600 transition shadow";
+            } else if (target === 'pets') {
+                document.getElementById('tab-pets').classList.remove('hidden');
+                document.getElementById('tab-btn-pets').className = "flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-white bg-indigo-600 transition shadow";
+            } else if (target === 'equipment') {
+                document.getElementById('tab-equipment').classList.remove('hidden');
+                document.getElementById('tab-btn-equipment').className = "flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-white bg-indigo-600 transition shadow";
+            } else {
+                document.getElementById('tab-achievements').classList.remove('hidden');
+                document.getElementById('tab-btn-achievements').className = "flex-1 min-w-[70px] py-2 text-xs font-black rounded-lg text-white bg-indigo-600 transition shadow";
+            }
+        }
+
+        // --- SYSTEM HEARTBEATS (ONLOAD ENGINE) ---
+        window.onload = function() {
+            loadGame();
+            updateUI();
+            initMonster();
+
+            // Loop 100ms for smooth battle rendering
+            dpsClock = setInterval(runDpsTick, 100);
+
+            setTimeout(() => {
+                showToast("⚔️ 远征结界已稳固，萌宠与神兵商店准备就绪！");
+            }, 600);
+        };
+    </script>
+</body>
+</html>
